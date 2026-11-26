@@ -16,51 +16,44 @@ import java.util.TimerTask;
 public class PushPlusApi {
 
 
-    public static void sendNotice(IUser iUser, ILog operLog) {
+    public static void sendNotice(IUser iUser, ILog operLog, int eventType) {
         String token = iUser.getPushPlusToken();
         if (StringUtils.isEmpty(token)) {
             return;
         }
-        String title, content;
-        String type = classifyOperType(operLog.getLogContent());
-        if (operLog.getStatus() == 0) {
-            //执行成功
-            title = iUser.getRemark() + "-i茅台" + type + "成功";
-            content = iUser.getMobile() + System.lineSeparator() + operLog.getLogContent();
-            AsyncManager.me().execute(sendNotice(token, title, content, "txt"));
-        } else {
-            //执行失败
-            title = iUser.getRemark() + "-i茅台" + type + "失败";
-            content = iUser.getMobile() + System.lineSeparator() + operLog.getLogContent();
-            AsyncManager.me().execute(sendNotice(token, title, content, "txt"));
-        }
-
+        String title = buildTitle(iUser.getRemark(), eventType, operLog.getStatus());
+        String content = iUser.getMobile() + System.lineSeparator() + operLog.getLogContent();
+        AsyncManager.me().execute(sendNotice(token, title, content, "txt"));
     }
 
     /**
-     * 根据日志内容识别本次操作的类型，用于推送标题分类（预约/旅行/申购耐力值）
+     * 构建推送标题 (#333)
      *
-     * @param logContent 日志内容
-     * @return 操作类型名称
+     * @param remark    用户备注
+     * @param eventType 事件类型 {@link com.oddfar.campus.business.service.IMTLogFactory}
+     * @param status    0成功 1失败
+     * @return 标题：{备注}-i茅台-{类型}-{成功|失败}，类型不识别时退化为 {备注}-i茅台{成功|失败}
      */
-    private static String classifyOperType(String logContent) {
-        if (StringUtils.isEmpty(logContent)) {
-            return "执行";
+    public static String buildTitle(String remark, int eventType, int status) {
+        String typeName;
+        switch (eventType) {
+            case 1:
+                typeName = "-预约-";
+                break;
+            case 2:
+                typeName = "-耐力值-";
+                break;
+            case 3:
+                typeName = "-旅行-";
+                break;
+            case 4:
+                typeName = "-申购-";
+                break;
+            default:
+                typeName = "";
+                break;
         }
-        // 预约日志的“结果返回”中 successDesc 含“申购”字样，故“预约”需优先于“申购”判断
-        if (logContent.contains("旅行")) {
-            return "旅行";
-        }
-        if (logContent.contains("预约")) {
-            return "预约";
-        }
-        if (logContent.contains("申购耐力值")) {
-            return "申购耐力值";
-        }
-        if (logContent.contains("申购")) {
-            return "申购";
-        }
-        return "执行";
+        return remark + "-i茅台" + typeName + (status == 0 ? "成功" : "失败");
     }
 
     /**
